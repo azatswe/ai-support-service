@@ -31,13 +31,13 @@ def register(data: UserCreate, response: Response, db: Annotated[Session, Depend
     name = data.name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="Name cannot be blank")
-    user = User(email=email, name=name, password_hash=hash_password(data.password), role=UserRole.customer)
+    user = User(email=email, name=name, telegram_username=data.telegram_username, password_hash=hash_password(data.password), role=UserRole.customer)
     db.add(user)
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Email already registered") from None
+        raise HTTPException(status_code=409, detail="An account with these details already exists") from None
     db.refresh(user)
     set_session(response, user)
     return user

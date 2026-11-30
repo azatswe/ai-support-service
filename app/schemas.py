@@ -1,7 +1,8 @@
 import uuid
+import re
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.models import TicketStatus, UserRole
 
@@ -14,6 +15,17 @@ class UserCreate(InputModel):
     email: EmailStr
     name: str = Field(min_length=1, max_length=120)
     password: str = Field(min_length=12, max_length=128)
+    telegram_username: str | None = Field(default=None, max_length=33)
+
+    @field_validator("telegram_username")
+    @classmethod
+    def normalize_telegram_username(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        username = value.strip().removeprefix("@").lower()
+        if not re.fullmatch(r"[a-z][a-z0-9_]{4,31}", username):
+            raise ValueError("Telegram username must be 5-32 letters, digits, or underscores")
+        return f"@{username}"
 
 
 class LoginInput(InputModel):
@@ -27,6 +39,43 @@ class UserOut(BaseModel):
     email: EmailStr
     name: str
     role: UserRole
+    telegram_username: str | None = None
+    is_active: bool = True
+    can_manage_tickets: bool = False
+    can_manage_help_center: bool = False
+
+
+class ManagerCreate(InputModel):
+    email: EmailStr
+    name: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=12, max_length=128)
+    can_manage_tickets: bool = False
+    can_manage_help_center: bool = False
+
+
+class ManagerUpdate(InputModel):
+    is_active: bool | None = None
+    can_manage_tickets: bool | None = None
+    can_manage_help_center: bool | None = None
+
+    @model_validator(mode="after")
+    def reject_null_updates(self):
+        if any(value is None for value in self.model_dump(exclude_unset=True).values()):
+            raise ValueError("Updated fields cannot be null")
+        return self
+
+
+class UserStatusUpdate(InputModel):
+    is_active: bool
+
+
+class AdminUserOut(UserOut):
+    created_at: datetime
+
+
+class FAQImportOut(BaseModel):
+    created: int
+    skipped_duplicates: int
 
 
 class FAQInput(InputModel):
