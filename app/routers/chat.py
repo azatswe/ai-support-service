@@ -18,6 +18,13 @@ router = APIRouter(prefix="/api/chat", tags=["chat"])
 @router.post("/messages", response_model=ChatOut, dependencies=[Depends(require_csrf)])
 def chat(data: ChatInput, db: Annotated[Session, Depends(get_db)], user: Annotated[User, Depends(current_user)]):
     thread_id = data.thread_id or uuid.uuid4()
+    text = data.message.lower()
+    normalized_text = " ".join(text.split()).strip(" .!?")
+    is_contact_request = normalized_text in {"хочу связаться с менеджером", "связаться с менеджером"}
+    if is_contact_request:
+        # Acquire the per-customer lock before writing messages (which take FK
+        # locks on users), so concurrent clicks serialize without lock upgrades.
+        db.execute(select(User.id).where(User.id == user.id).with_for_update())
     recent = []
     if data.thread_id:
         prior = db.scalars(select(ChatMessage).where(ChatMessage.customer_id == user.id, ChatMessage.thread_id == thread_id).order_by(ChatMessage.created_at.desc()).limit(8)).all()
@@ -27,9 +34,6 @@ def chat(data: ChatInput, db: Annotated[Session, Depends(get_db)], user: Annotat
     user_message = ChatMessage(thread_id=thread_id, customer_id=user.id, role="user", content=data.message)
     db.add(user_message)
     db.flush()
-    text = data.message.lower()
-    normalized_text = " ".join(text.split()).strip(" .!?")
-    is_contact_request = normalized_text in {"хочу связаться с менеджером", "связаться с менеджером"}
     wants_manager = is_contact_request or any(term in text for term in ("менеджер", "оператор", "специалист", "человек", "manager", "agent", "human"))
     ticket = None
     if wants_manager:
@@ -39,9 +43,6 @@ def chat(data: ChatInput, db: Annotated[Session, Depends(get_db)], user: Annotat
         wants_manager = needs_ticket
     if wants_manager:
         if is_contact_request:
-            # Serialize repeated contact requests per customer so concurrent clicks
-            # cannot both observe that there is no active ticket.
-            db.execute(select(User.id).where(User.id == user.id).with_for_update())
             ticket = db.scalar(
                 select(Ticket)
                 .where(
