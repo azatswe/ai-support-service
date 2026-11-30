@@ -2,7 +2,9 @@
 
 FastAPI API для FAQ, клиентского чата, обращений и панели поддержки. PostgreSQL используется для хранения данных.
 
-## Запуск
+## Локальный запуск
+
+Требуются Docker Compose и Python 3.
 
 ```sh
 cp .env.example .env
@@ -11,16 +13,21 @@ python3 -m venv .venv
 .venv/bin/python -m app.generate_jwt_keys
 ```
 
-Заполните `.env`, затем выполните:
+Укажите значение `POSTGRES_PASSWORD` в локальном `.env`, затем запустите сервисы:
 
 ```sh
 docker compose up --build -d
 ```
 
-Для первой учётной записи менеджера:
+Проверить запуск API можно по адресу:
+
+<http://localhost:8080/api/health>
+
+При успешном запуске API возвращает `{"status":"ok"}`. Если адрес пока не открывается, проверьте состояние сервисов и последние сообщения:
 
 ```sh
-docker compose exec -e MANAGER_EMAIL=manager@example.com -e MANAGER_NAME='Support Manager' -e MANAGER_PASSWORD='your-long-password' api python -m app.seed_manager
+docker compose ps
+docker compose logs --tail=100 api nginx
 ```
 
-API доступно через `/api`.
+В этом репозитории поставляется API, а не веб-интерфейс. Для работы в браузере пользователя или менеджера нужен отдельный frontend; корневая страница не является UI.
