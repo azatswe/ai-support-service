@@ -68,9 +68,9 @@ volumes:
   postgres_data:
 secrets:
   jwt_private_key:
-    environment: JWT_PRIVATE_KEY_B64
+    file: ./secrets/jwt_private_key.b64
   jwt_public_key:
-    environment: JWT_PUBLIC_KEY_B64
+    file: ./secrets/jwt_public_key.b64
 networks:
   private:
     internal: true
