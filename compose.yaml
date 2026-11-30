@@ -1,0 +1,77 @@
+services:
+  db:
+    image: postgres:17.12-alpine3.24
+    environment:
+      POSTGRES_DB: support
+      POSTGRES_USER: support
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U support -d support"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks: [private]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+  api:
+    build: .
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      JWT_PRIVATE_KEY_PATH: /run/secrets/jwt_private_key
+      JWT_PUBLIC_KEY_PATH: /run/secrets/jwt_public_key
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+      DATABASE_NAME: support
+      DATABASE_USER: support
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6-luna}
+    depends_on:
+      db: {condition: service_healthy}
+    expose: ["8000"]
+    networks: [private, outbound]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    secrets:
+      - source: jwt_private_key
+        uid: "10001"
+        gid: "10001"
+        mode: 0o400
+      - source: jwt_public_key
+        uid: "10001"
+        gid: "10001"
+        mode: 0o444
+  nginx:
+    image: nginx/nginx-unprivileged:1.30.8-alpine3.24
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [api]
+    networks: [private]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+
+volumes:
+  postgres_data:
+secrets:
+  jwt_private_key:
+    environment: JWT_PRIVATE_KEY_B64
+  jwt_public_key:
+    environment: JWT_PUBLIC_KEY_B64
+networks:
+  private:
+    internal: true
+  outbound: {}
