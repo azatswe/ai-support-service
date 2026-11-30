@@ -55,6 +55,7 @@ def chat(data: ChatInput, db: Annotated[Session, Depends(get_db)], user: Annotat
             if ticket:
                 answer = "У вас уже есть открытое обращение. Передал сообщение в него — менеджер ответит там же."
                 ticket.updated_at = datetime.now(timezone.utc)
+                record_audit(db, user, "ticket.customer_contacted", "ticket", ticket.id)
         if ticket is None:
             ticket = Ticket(customer_id=user.id, subject=data.message[:240].strip() or "Запрос поддержки", status=TicketStatus.open)
             db.add(ticket)
