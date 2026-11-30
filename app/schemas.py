@@ -33,6 +33,10 @@ class LoginInput(InputModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class MfaCodeInput(InputModel):
+    code: str = Field(min_length=1, max_length=32)
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID

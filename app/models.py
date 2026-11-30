@@ -34,6 +34,10 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     can_manage_tickets: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     can_manage_help_center: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    mfa_secret_encrypted: Mapped[str | None] = mapped_column(Text)
+    mfa_recovery_hashes: Mapped[str | None] = mapped_column(Text)
+    mfa_last_counter: Mapped[int | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     __table_args__ = (UniqueConstraint("telegram_username", name="uq_users_telegram_username"),)
 
