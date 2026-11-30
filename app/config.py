@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     database_password: str = ""
     cookie_secure: bool = True
     cookie_domain: str | None = None
+    mfa_encryption_key: str | None = None
     allowed_hosts: str = "localhost,127.0.0.1"
     allowed_origins: str = "http://localhost:8080"
     openai_api_key: str | None = None
