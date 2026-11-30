@@ -6,8 +6,11 @@ from pathlib import Path
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from sqlalchemy.exc import OperationalError
 
 from app.generate_jwt_keys import load_pair
+from app.database import engine
+from app.wait_for_database import wait_for_database
 
 ROOT = Path(__file__).resolve().parents[1]
 KEYGEN = ROOT / "app" / "generate_jwt_keys.py"
@@ -54,3 +57,30 @@ def test_key_generation_migrates_existing_env_key_pair(tmp_path):
     assert "JWT_PUBLIC_KEY_B64=\n" in env_text
     assert private.decode() not in env_text
     assert public.decode() not in env_text
+
+
+def test_wait_for_database_retries_until_available(monkeypatch):
+    original_connect = engine.connect
+    attempts = 0
+
+    def connect_after_one_failure():
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise OperationalError("connect", {}, RuntimeError("not ready"))
+        return original_connect()
+
+    monkeypatch.setattr(engine, "connect", connect_after_one_failure)
+    wait_for_database(max_attempts=2, retry_interval=0)
+    assert attempts == 2
+
+
+def test_wait_for_database_has_a_bounded_failure(monkeypatch):
+    monkeypatch.setattr(engine, "connect", lambda: (_ for _ in ()).throw(OperationalError("connect", {}, RuntimeError("offline"))))
+
+    try:
+        wait_for_database(max_attempts=1, retry_interval=0)
+    except RuntimeError as error:
+        assert str(error) == "Database connection was not established"
+    else:
+        raise AssertionError("wait_for_database must fail after exhausting attempts")
