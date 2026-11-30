@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
 from app.config import settings
-from app.routers import auth, chat, faq, manager, tickets
+from app.routers import admin, auth, chat, faq, manager, tickets
 
 
 @asynccontextmanager
@@ -40,3 +40,4 @@ app.include_router(faq.router)
 app.include_router(chat.router)
 app.include_router(tickets.router)
 app.include_router(manager.router)
+app.include_router(admin.router)

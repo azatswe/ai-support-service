@@ -2,7 +2,7 @@ import base64
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 
 import jwt
 from cryptography.hazmat.primitives import serialization
@@ -93,7 +93,18 @@ def require_csrf(request: Request) -> None:
         raise HTTPException(status_code=403, detail="CSRF validation failed")
 
 
-def manager_only(user: Annotated[User, Depends(current_user)]) -> User:
-    if user.role != UserRole.manager:
-        raise HTTPException(status_code=403, detail="Manager access required")
+def admin_only(user: Annotated[User, Depends(current_user)]) -> User:
+    if user.role != UserRole.admin:
+        raise HTTPException(status_code=403, detail="Administrator access required")
     return user
+
+
+def manager_permission(permission: Literal["can_manage_tickets", "can_manage_help_center"]):
+    def check_permission(user: Annotated[User, Depends(current_user)]) -> User:
+        if user.role == UserRole.admin:
+            return user
+        if user.role != UserRole.manager or not getattr(user, permission):
+            raise HTTPException(status_code=403, detail="This manager permission is required")
+        return user
+
+    return check_permission

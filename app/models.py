@@ -3,6 +3,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Index, String, Text, Uuid, func
+from sqlalchemy import UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -11,6 +12,7 @@ from app.database import Base
 class UserRole(str, enum.Enum):
     customer = "customer"
     manager = "manager"
+    admin = "admin"
 
 
 class TicketStatus(str, enum.Enum):
@@ -26,10 +28,14 @@ class User(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    telegram_username: Mapped[str | None] = mapped_column(String(33))
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[UserRole] = mapped_column(Enum(UserRole, name="user_role", values_callable=lambda values: [item.value for item in values]), default=UserRole.customer, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    can_manage_tickets: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    can_manage_help_center: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    __table_args__ = (UniqueConstraint("telegram_username", name="uq_users_telegram_username"),)
 
 
 class FAQ(Base):
