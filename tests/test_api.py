@@ -150,7 +150,7 @@ def test_admin_can_create_manager_manage_customer_and_import_help_center(client,
     assert customer.status_code == 201
     token = csrf(client)
     headers = {"X-CSRF-Token": token}
-    client.cookies.set("support_session", create_session(admin))
+    client.cookies.set("support_session", create_session(admin, mfa_verified=True))
     listed = client.get("/api/admin/users?search=customer")
     assert listed.status_code == 200
     assert listed.json()[0]["telegram_username"] == "@customer_name"
@@ -177,7 +177,7 @@ def test_admin_can_create_manager_manage_customer_and_import_help_center(client,
     assert client.get("/api/manager/faqs").status_code == 403
     client.cookies.clear()
     client.cookies.set("support_csrf", csrf_cookie)
-    client.cookies.set("support_session", create_session(admin))
+    client.cookies.set("support_session", create_session(admin, mfa_verified=True))
     assert client.patch(f"/api/admin/managers/{manager_id}", headers=headers, json={"can_manage_help_center": True}).json()["can_manage_help_center"] is True
 
     disabled = client.patch(f"/api/admin/users/{customer_id}", headers=headers, json={"is_active": False})
@@ -211,7 +211,7 @@ def test_admin_import_rejects_bad_csv_and_oversized_csv(client, db_engine):
     admin = User(email="admin@example.com", name="Admin", password_hash=hash_password("admin-password-long"), role=UserRole.admin)
     with testing_session.begin() as session:
         session.add(admin)
-    client.cookies.set("support_session", create_session(admin))
+    client.cookies.set("support_session", create_session(admin, mfa_verified=True))
     token = csrf(client)
     headers = {"X-CSRF-Token": token, "Content-Type": "text/csv"}
     assert client.post("/api/admin/help-center/import", headers=headers, content="question,answer\nq,a\n").status_code == 422
