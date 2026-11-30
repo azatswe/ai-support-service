@@ -61,9 +61,14 @@ def csrf_token() -> str:
     return secrets.token_urlsafe(32)
 
 
-def create_session(user: User) -> str:
+def create_session(user: User, *, mfa_verified: bool = False) -> str:
     now = datetime.now(timezone.utc)
-    return jwt.encode({"sub": str(user.id), "iat": now, "exp": now + timedelta(hours=8), "iss": JWT_ISSUER, "aud": JWT_AUDIENCE}, JWT_PRIVATE_KEY, algorithm=JWT_ALGORITHM)
+    return jwt.encode({"sub": str(user.id), "iat": now, "exp": now + timedelta(hours=8), "iss": JWT_ISSUER, "aud": JWT_AUDIENCE, "mfa": mfa_verified}, JWT_PRIVATE_KEY, algorithm=JWT_ALGORITHM)
+
+
+def create_mfa_challenge(user: User, *, setup_required: bool) -> str:
+    now = datetime.now(timezone.utc)
+    return jwt.encode({"sub": str(user.id), "purpose": "admin_mfa", "setup": setup_required, "iat": now, "exp": now + timedelta(minutes=5), "iss": JWT_ISSUER, "aud": JWT_AUDIENCE}, JWT_PRIVATE_KEY, algorithm=JWT_ALGORITHM)
 
 
 def current_user(request: Request, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)], db: Annotated[Session, Depends(get_db)]) -> User:
@@ -78,6 +83,8 @@ def current_user(request: Request, credentials: Annotated[HTTPAuthorizationCrede
     user = db.get(User, user_id)
     if not user or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Account unavailable")
+    if user.role == UserRole.admin and payload.get("mfa") is not True:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Administrator MFA required")
     return user
 
 
