@@ -9,9 +9,10 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.audit import record_audit
 from app.database import get_db
-from app.models import FAQ, User, UserRole
-from app.schemas import AdminUserOut, FAQImportOut, FAQInput, ManagerCreate, ManagerUpdate, UserStatusUpdate
+from app.models import AuditEvent, FAQ, Ticket, TicketStatus, User, UserRole
+from app.schemas import AdminUserOut, AuditEventOut, FAQImportOut, FAQInput, ManagerCreate, ManagerTicketStats, ManagerUpdate, UserStatusUpdate
 from app.security import admin_only, hash_password, require_csrf
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -33,10 +34,49 @@ def list_users(
     return db.scalars(query).all()
 
 
+@router.get("/analytics/managers", response_model=list[ManagerTicketStats])
+def manager_analytics(_: Annotated[User, Depends(admin_only)], db: Annotated[Session, Depends(get_db)]):
+    managers = db.scalars(select(User).where(User.role == UserRole.manager).order_by(User.name)).all()
+    rows = db.execute(
+        select(Ticket.assignee_id, Ticket.status, func.count(Ticket.id))
+        .where(Ticket.assignee_id.is_not(None))
+        .group_by(Ticket.assignee_id, Ticket.status)
+    ).all()
+    counts: dict[uuid.UUID, dict[str, int]] = {}
+    for manager_id, ticket_status, count in rows:
+        counts.setdefault(manager_id, {})[ticket_status.value] = count
+    result = []
+    for manager in managers:
+        bucket = counts.get(manager.id, {})
+        result.append(ManagerTicketStats(
+            manager_id=manager.id, manager_name=manager.name, email=manager.email,
+            total=sum(bucket.values()), open=bucket.get(TicketStatus.open.value, 0),
+            in_progress=bucket.get(TicketStatus.in_progress.value, 0),
+            waiting_customer=bucket.get(TicketStatus.waiting_customer.value, 0),
+            resolved=bucket.get(TicketStatus.resolved.value, 0),
+        ))
+    return result
+
+
+@router.get("/audit", response_model=list[AuditEventOut])
+def audit_history(
+    _: Annotated[User, Depends(admin_only)],
+    db: Annotated[Session, Depends(get_db)],
+    limit: Annotated[int, Query(ge=1, le=250)] = 100,
+    before: uuid.UUID | None = None,
+):
+    query = select(AuditEvent).order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc()).limit(limit)
+    if before:
+        cursor = db.get(AuditEvent, before)
+        if cursor:
+            query = query.where((AuditEvent.created_at < cursor.created_at) | ((AuditEvent.created_at == cursor.created_at) & (AuditEvent.id < cursor.id)))
+    return db.scalars(query).all()
+
+
 @router.post("/managers", response_model=AdminUserOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_csrf)])
 def create_manager(
     data: ManagerCreate,
-    _: Annotated[User, Depends(admin_only)],
+    actor: Annotated[User, Depends(admin_only)],
     db: Annotated[Session, Depends(get_db)],
 ):
     name = data.name.strip()
@@ -52,6 +92,8 @@ def create_manager(
     )
     db.add(user)
     try:
+        db.flush()
+        record_audit(db, actor, "manager.created", "user", user.id, {"permissions": {"tickets": user.can_manage_tickets, "help_center": user.can_manage_help_center}})
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -64,7 +106,7 @@ def create_manager(
 def update_manager(
     user_id: uuid.UUID,
     data: ManagerUpdate,
-    _: Annotated[User, Depends(admin_only)],
+    actor: Annotated[User, Depends(admin_only)],
     db: Annotated[Session, Depends(get_db)],
 ):
     manager = db.get(User, user_id)
@@ -73,8 +115,11 @@ def update_manager(
     updates = data.model_dump(exclude_unset=True)
     if not updates:
         raise HTTPException(status_code=422, detail="At least one field is required")
+    changes = {field: {"from": getattr(manager, field), "to": value} for field, value in updates.items() if getattr(manager, field) != value}
     for field, value in updates.items():
         setattr(manager, field, value)
+    if changes:
+        record_audit(db, actor, "manager.updated", "user", manager.id, changes)
     db.commit()
     db.refresh(manager)
     return manager
@@ -84,13 +129,16 @@ def update_manager(
 def update_customer_status(
     user_id: uuid.UUID,
     data: UserStatusUpdate,
-    _: Annotated[User, Depends(admin_only)],
+    actor: Annotated[User, Depends(admin_only)],
     db: Annotated[Session, Depends(get_db)],
 ):
     user = db.get(User, user_id)
     if not user or user.role != UserRole.customer:
         raise HTTPException(status_code=404, detail="Customer not found")
+    previous = user.is_active
     user.is_active = data.is_active
+    if previous != data.is_active:
+        record_audit(db, actor, "customer.status_changed", "user", user.id, {"is_active": {"from": previous, "to": data.is_active}})
     db.commit()
     db.refresh(user)
     return user
@@ -108,7 +156,7 @@ async def _read_csv_body(request: Request) -> bytes:
 @router.post("/help-center/import", response_model=FAQImportOut, dependencies=[Depends(require_csrf)])
 async def import_help_center_csv(
     request: Request,
-    _: Annotated[User, Depends(admin_only)],
+    actor: Annotated[User, Depends(admin_only)],
     db: Annotated[Session, Depends(get_db)],
 ):
     content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
@@ -160,5 +208,6 @@ async def import_help_center_csv(
         candidates.append(FAQ(**item.model_dump()))
 
     db.add_all(candidates)
+    record_audit(db, actor, "help_center.imported", "faq", details={"created": len(candidates), "skipped_duplicates": skipped_duplicates})
     db.commit()
     return FAQImportOut(created=len(candidates), skipped_duplicates=skipped_duplicates)

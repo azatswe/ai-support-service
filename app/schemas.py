@@ -77,6 +77,29 @@ class AdminUserOut(UserOut):
     created_at: datetime
 
 
+class ManagerTicketStats(BaseModel):
+    manager_id: uuid.UUID
+    manager_name: str
+    email: EmailStr
+    total: int
+    open: int
+    in_progress: int
+    waiting_customer: int
+    resolved: int
+
+
+class AuditEventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    actor_id: uuid.UUID | None
+    actor_name: str
+    action: str
+    target_type: str
+    target_id: str | None
+    details: dict[str, object]
+    created_at: datetime
+
+
 class FAQImportOut(BaseModel):
     created: int
     skipped_duplicates: int
