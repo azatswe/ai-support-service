@@ -15,7 +15,10 @@ router = APIRouter(prefix="/api/tickets", tags=["tickets"])
 
 def accessible_ticket(ticket_id: uuid.UUID, db: Session, user: User) -> Ticket:
     ticket = db.get(Ticket, ticket_id)
-    if not ticket or (user.role != UserRole.manager and ticket.customer_id != user.id):
+    can_manage = user.role == UserRole.admin or (user.role == UserRole.manager and user.can_manage_tickets)
+    if user.role == UserRole.manager and not can_manage:
+        raise HTTPException(status_code=403, detail="Ticket management permission is required")
+    if not ticket or (not can_manage and ticket.customer_id != user.id):
         raise HTTPException(status_code=404, detail="Ticket not found")
     return ticket
 
@@ -37,9 +40,10 @@ def add_ticket_message(ticket_id: uuid.UUID, data: ChatInput, db: Annotated[Sess
     ticket = accessible_ticket(ticket_id, db, user)
     if ticket.status == TicketStatus.resolved:
         raise HTTPException(status_code=409, detail="This ticket is resolved")
-    message = ChatMessage(thread_id=ticket.id, customer_id=ticket.customer_id, ticket_id=ticket.id, role="manager" if user.role == UserRole.manager else "user", content=data.message)
+    is_support = user.role in {UserRole.manager, UserRole.admin}
+    message = ChatMessage(thread_id=ticket.id, customer_id=ticket.customer_id, ticket_id=ticket.id, role="manager" if is_support else "user", content=data.message)
     db.add(message)
-    if user.role == UserRole.manager:
+    if is_support:
         ticket.assignee_id = user.id
         if ticket.status == TicketStatus.open:
             ticket.status = TicketStatus.in_progress
