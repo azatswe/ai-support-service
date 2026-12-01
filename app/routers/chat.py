@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai import answer_question
+from app.audit import record_audit
 from app.database import get_db
 from app.models import ChatMessage, Ticket, TicketStatus, User
 from app.schemas import ChatInput, ChatOut
@@ -55,10 +56,12 @@ def chat(data: ChatInput, db: Annotated[Session, Depends(get_db)], user: Annotat
             if ticket:
                 answer = "У вас уже есть открытое обращение. Передал сообщение в него — менеджер ответит там же."
                 ticket.updated_at = datetime.now(timezone.utc)
+                record_audit(db, user, "ticket.customer_contacted", "ticket", ticket.id)
         if ticket is None:
             ticket = Ticket(customer_id=user.id, subject=data.message[:240].strip() or "Запрос поддержки", status=TicketStatus.open)
             db.add(ticket)
             db.flush()
+            record_audit(db, user, "ticket.created", "ticket", ticket.id, {"source": "chat_escalation"})
         user_message.ticket_id = ticket.id
     db.add(ChatMessage(thread_id=thread_id, customer_id=user.id, role="assistant", content=answer, ticket_id=ticket.id if ticket else None))
     db.commit()

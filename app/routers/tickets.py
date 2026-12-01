@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.audit import record_audit
 from app.database import get_db
 from app.models import ChatMessage, Ticket, TicketStatus, User, UserRole
 from app.schemas import ChatInput, MessageOut, TicketCreate, TicketOut
@@ -45,7 +46,11 @@ def add_ticket_message(ticket_id: uuid.UUID, data: ChatInput, db: Annotated[Sess
     db.add(message)
     if is_support:
         ticket.assignee_id = user.id
-        if ticket.status == TicketStatus.open:
+        ticket.status = TicketStatus.waiting_customer
+        record_audit(db, user, "ticket.reply_sent", "ticket", ticket.id)
+    else:
+        record_audit(db, user, "ticket.customer_reply_sent", "ticket", ticket.id)
+        if ticket.status == TicketStatus.waiting_customer:
             ticket.status = TicketStatus.in_progress
     db.commit()
     db.refresh(message)
@@ -57,6 +62,7 @@ def create_ticket(data: TicketCreate, db: Annotated[Session, Depends(get_db)], u
     ticket = Ticket(customer_id=user.id, subject=data.subject.strip(), status=TicketStatus.open)
     db.add(ticket)
     db.flush()
+    record_audit(db, user, "ticket.created", "ticket", ticket.id, {"source": "ticket_form"})
     db.add_all([ChatMessage(thread_id=ticket.id, customer_id=user.id, ticket_id=ticket.id, role="user", content=data.message), ChatMessage(thread_id=ticket.id, customer_id=user.id, ticket_id=ticket.id, role="assistant", content="Обращение создано. Менеджер ответит в ближайшее время.")])
     db.commit()
     db.refresh(ticket)
