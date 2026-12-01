@@ -23,7 +23,8 @@ def chat(data: ChatInput, db: Annotated[Session, Depends(get_db)], user: Annotat
     normalized_text = " ".join(text.split()).strip(" .!?")
     is_contact_request = normalized_text in {"хочу связаться с менеджером", "связаться с менеджером"}
     if is_contact_request:
-        # Serialize repeated CTA requests before writing FK-linked chat messages.
+        # Acquire the per-customer lock before writing messages (which take FK
+        # locks on users), so concurrent clicks serialize without lock upgrades.
         db.execute(select(User.id).where(User.id == user.id).with_for_update())
     recent = []
     if data.thread_id:
