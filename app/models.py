@@ -1,4 +1,3 @@
-import enum
 import uuid
 from datetime import datetime
 
@@ -7,19 +6,7 @@ from sqlalchemy import UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
-
-
-class UserRole(str, enum.Enum):
-    customer = "customer"
-    manager = "manager"
-    admin = "admin"
-
-
-class TicketStatus(str, enum.Enum):
-    open = "open"
-    in_progress = "in_progress"
-    waiting_customer = "waiting_customer"
-    resolved = "resolved"
+from app.domain import TicketStatus, UserRole
 
 
 class User(Base):
