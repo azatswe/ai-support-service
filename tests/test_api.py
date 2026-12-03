@@ -62,6 +62,7 @@ def test_role_claim_does_not_override_database_role(client):
     user_id = client.get("/api/auth/me").json()["id"]
     now = datetime.now(timezone.utc)
     token = jwt.encode({"sub": user_id, "role": "manager", "iat": now, "exp": now + timedelta(hours=1), "iss": JWT_ISSUER, "aud": JWT_AUDIENCE}, JWT_PRIVATE_KEY, algorithm="EdDSA")
+    client.cookies.delete("support_session")
     client.cookies.set("support_session", token)
     assert client.get("/api/manager/tickets").status_code == 403
 
@@ -150,6 +151,7 @@ def test_admin_can_create_manager_manage_customer_and_import_help_center(client,
     assert customer.status_code == 201
     token = csrf(client)
     headers = {"X-CSRF-Token": token}
+    client.cookies.delete("support_session")
     client.cookies.set("support_session", create_session(admin, mfa_verified=True))
     listed = client.get("/api/admin/users?search=customer")
     assert listed.status_code == 200
