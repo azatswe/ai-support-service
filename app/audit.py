@@ -2,12 +2,13 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.domain import Actor
 from app.models import AuditEvent, User
 
 
 def record_audit(
     db: Session,
-    actor: User,
+    actor: User | Actor,
     action: str,
     target_type: str,
     target_id: object | None = None,
