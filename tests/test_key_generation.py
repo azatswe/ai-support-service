@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from sqlalchemy.exc import OperationalError
 
 from app.generate_jwt_keys import load_pair
-from app.database import engine
+from app.db.session import engine
 from app.wait_for_database import wait_for_database
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -4,14 +4,14 @@ import os
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from app import models
-from app.config import settings
-from app.database import Base
+from app.db import models
+from app.db.configuration import database_url as configured_database_url
+from app.db.session import Base
 
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
-database_url = settings.sqlalchemy_url
+database_url = configured_database_url()
 url_text = database_url.render_as_string(hide_password=False) if hasattr(database_url, "render_as_string") else database_url
 config.set_main_option("sqlalchemy.url", url_text.replace("%", "%%"))
 target_metadata = Base.metadata

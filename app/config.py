@@ -1,12 +1,15 @@
+"""Validated environment settings, independent of persistence adapters."""
+
 from pathlib import Path
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy.engine import URL
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
 
     app_name: str = "AI Support Service"
     environment: str = "production"
@@ -40,13 +43,9 @@ class Settings(BaseSettings):
 
     @property
     def origin_list(self) -> list[str]:
-        return [item.strip() for item in self.allowed_origins.split(",") if item.strip()]
-
-    @property
-    def sqlalchemy_url(self) -> URL | str:
-        if self.database_url:
-            return self.database_url
-        return URL.create("postgresql+psycopg", username=self.database_user, password=self.database_password, host=self.database_host, port=self.database_port, database=self.database_name)
+        return [
+            item.strip() for item in self.allowed_origins.split(",") if item.strip()
+        ]
 
 
 settings = Settings()

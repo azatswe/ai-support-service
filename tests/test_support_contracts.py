@@ -8,8 +8,8 @@ from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import AuditEvent, ChatMessage, FAQ, Ticket, TicketStatus, User, UserRole
-from app.security import create_session
+from app.db.models import AuditEvent, ChatMessage, FAQ, Ticket, TicketStatus, User, UserRole
+from app.security.tokens import create_session
 
 
 @pytest.fixture

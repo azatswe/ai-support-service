@@ -7,7 +7,9 @@ from uuid import uuid4
 
 import pytest
 
-from app.application import ChatService, FAQService, KnowledgeAnswerer, TicketService
+from app.services.chat import ChatService, KnowledgeAnswerer
+from app.services.faq import FAQService
+from app.services.tickets import TicketService
 from app.domain import (
     Actor, EXISTING_TICKET_ANSWER, FAQContent, FAQRecord, NotFound,
     TicketRecord, TicketStatus, UNKNOWN_ANSWER, UserRole,
