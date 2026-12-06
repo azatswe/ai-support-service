@@ -52,11 +52,9 @@ docker compose exec api python -m app.seed_admin
 
 ## Разработка
 
-Структура слоёв и рекомендации по изменениям: [архитектура поддержки](docs/architecture.md).
-
 ```sh
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -q
 ```
 
-Обычные тесты используют SQLite в памяти, временные тестовые ключи и подменённый AI-клиент; Docker и внешний AI API не нужны. Дополнительная PostgreSQL-проверка описана в документе по архитектуре.
+Обычные тесты используют SQLite в памяти, временные тестовые ключи и подменённый AI-клиент; Docker и внешний AI API не нужны. Для дополнительных интеграционных тестов задайте `SUPPORT_TEST_POSTGRES_URL`, указывающий только на одноразовую тестовую PostgreSQL-базу.
