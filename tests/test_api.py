@@ -4,8 +4,9 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from sqlalchemy.orm import sessionmaker
 
-from app.models import Ticket, TicketStatus, User, UserRole
-from app.security import JWT_AUDIENCE, JWT_ISSUER, JWT_PRIVATE_KEY, create_session, hash_password
+from app.db.models import Ticket, TicketStatus, User, UserRole
+from app.security.tokens import JWT_AUDIENCE, JWT_ISSUER, JWT_PRIVATE_KEY, create_session
+from app.security.passwords import hash_password
 
 
 def csrf(client):

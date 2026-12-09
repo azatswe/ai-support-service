@@ -4,8 +4,8 @@ from sqlalchemy import event, update
 from sqlalchemy.orm import Session
 
 from app.domain import TicketStatus
-from app.models import Ticket, User
-from app.repositories import SqlTickets
+from app.db.models import Ticket, User
+from app.db.repositories.tickets import SqlTickets
 
 
 def make_ticket(engine):
