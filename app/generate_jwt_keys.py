@@ -4,7 +4,10 @@ import tempfile
 from pathlib import Path
 
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
+)
 
 
 def load_pair(private_bytes: bytes, public_bytes: bytes) -> tuple[Ed25519PrivateKey, Ed25519PublicKey]:

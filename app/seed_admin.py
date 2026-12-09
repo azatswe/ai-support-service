@@ -1,15 +1,17 @@
+"""Provision a staff account using the established command-line interface."""
+
 import getpass
 import sys
 
-from sqlalchemy import select
 from pydantic import EmailStr, TypeAdapter, ValidationError
 
-from app.database import SessionLocal
-from app.models import User, UserRole
-from app.security import hash_password
+from app.db.provisioning import create_staff_account
+from app.domain.types import UserRole
+from app.security.passwords import hash_password
 
 
 def main() -> None:
+    """Validate interactive administrator input and delegate the insert to persistence."""
     raw_email = input("Administrator email: ").strip()
     name = input("Administrator name: ").strip()
     password = getpass.getpass("Password (12-128 characters): ")
@@ -23,10 +25,10 @@ def main() -> None:
     if password != confirmation:
         sys.exit("Passwords do not match")
 
-    with SessionLocal.begin() as db:
-        if db.scalar(select(User.id).where(User.email == email)):
-            sys.exit("An account with this email already exists")
-        db.add(User(email=email, name=name, password_hash=hash_password(password), role=UserRole.admin))
+    if not create_staff_account(
+        email, name, lambda: hash_password(password), UserRole.admin
+    ):
+        sys.exit("An account with this email already exists")
 
 
 if __name__ == "__main__":

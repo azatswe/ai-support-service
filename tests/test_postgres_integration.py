@@ -10,10 +10,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event, func, select, text
 from sqlalchemy.orm import Session
 
-from app.database import Base, get_db
+from app.db.session import Base, get_db
 from app.main import app
-from app.models import AuditEvent, ChatMessage, Ticket, User, UserRole
-from app.security import create_session
+from app.db.models import AuditEvent, ChatMessage, Ticket, User, UserRole
+from app.security.tokens import create_session
 
 
 @pytest.fixture
