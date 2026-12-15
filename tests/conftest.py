@@ -1,6 +1,8 @@
 import base64
 import os
 import tempfile
+from datetime import datetime, timezone
+from unittest.mock import Mock
 from pathlib import Path
 
 from cryptography.hazmat.primitives import serialization
@@ -52,3 +54,12 @@ def client(db_engine):
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def mfa_time(monkeypatch):
+    now = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+    clock = Mock()
+    clock.now.return_value = now
+    monkeypatch.setattr("app.security.mfa.datetime", clock)
+    return now

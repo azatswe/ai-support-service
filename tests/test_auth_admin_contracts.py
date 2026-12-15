@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db.models import AuditEvent, FAQ, Ticket, TicketStatus, User, UserRole
+from app.security.mfa import encrypt_secret
 from app.security.tokens import create_session
 from app.security.passwords import hash_password
 
@@ -130,7 +131,7 @@ def test_every_admin_route_rejects_non_admin(client, account_users, role):
     assert [response.status_code for response in responses] == [403] * 7
 
 
-def test_admin_mfa_setup_replay_and_recovery_flow(client, account_users, db_engine, monkeypatch):
+def test_admin_mfa_setup_replay_and_recovery_flow(client, account_users, db_engine, monkeypatch, mfa_time):
     monkeypatch.setattr(settings, "mfa_encryption_key", Fernet.generate_key().decode())
     response = login(client, account_users["admin"].email)
     assert response.json() == {"mfa_required": True, "setup_required": True}
@@ -142,7 +143,7 @@ def test_admin_mfa_setup_replay_and_recovery_flow(client, account_users, db_engi
     assert setup.status_code == 200
     secret = setup.json()["secret"]
     assert setup.json()["otpauth_uri"].startswith("otpauth://totp/")
-    code = pyotp.TOTP(secret).now()
+    code = pyotp.TOTP(secret).at(mfa_time)
     verified = client.post("/api/auth/admin/mfa/verify-setup", headers=headers, json={"code": code})
     assert verified.status_code == 200
     assert set(verified.json()["user"]) == PUBLIC_USER_FIELDS
@@ -171,6 +172,27 @@ def test_admin_mfa_setup_replay_and_recovery_flow(client, account_users, db_engi
     assert client.get("/api/auth/me").status_code == 401
     with Session(db_engine) as db:
         assert len(json.loads(db.get(User, account_users["admin"].id).mfa_recovery_hashes)) == 9
+
+
+@pytest.mark.parametrize("enrolled", [False, True])
+@pytest.mark.parametrize("offset", [-1, 30])
+def test_mfa_rejects_adjacent_intervals(client, account_users, db_engine, monkeypatch, mfa_time, enrolled, offset):
+    monkeypatch.setattr(settings, "mfa_encryption_key", Fernet.generate_key().decode())
+    totp = pyotp.TOTP("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+    admin = account_users["admin"]
+    with Session(db_engine) as db:
+        user = db.get(User, admin.id)
+        user.mfa_enabled = enrolled
+        user.mfa_secret_encrypted = encrypt_secret(totp.secret)
+        db.commit()
+
+    assert login(client, admin.email).json()["setup_required"] is not enrolled
+    path = "/api/auth/admin/mfa/verify" if enrolled else "/api/auth/admin/mfa/verify-setup"
+    headers = csrf_headers(client)
+    adjacent = totp.at(mfa_time + timedelta(seconds=offset))
+    assert client.post(path, headers=headers, json={"code": adjacent}).status_code == 401
+    assert client.get("/api/auth/me").status_code == 401
+    assert client.post(path, headers=headers, json={"code": totp.at(mfa_time)}).status_code == 200
 
 
 def test_mfa_setup_requires_configuration(client, account_users, monkeypatch):

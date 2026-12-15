@@ -48,17 +48,16 @@ def provisioning_uri(secret: str, email: str) -> str:
 
 
 def verify_totp(secret: str, code: str, last_counter: int | None) -> int | None:
-    """Accept a code within one time step only if its counter is newer."""
+    """Accept only an unused code for the current time step."""
     if len(code) != 6 or not code.isascii() or not code.isdigit():
         return None
     totp = pyotp.TOTP(secret)
     current = totp.timecode(datetime.now(timezone.utc))
-    for counter in (current - 1, current, current + 1):
-        if counter > (
-            last_counter if last_counter is not None else -1
-        ) and secrets.compare_digest(totp.generate_otp(counter), code):
-            return counter
-    return None
+    if last_counter is not None and current <= last_counter:
+        return None
+    if not secrets.compare_digest(totp.generate_otp(current), code):
+        return None
+    return current
 
 
 def generate_recovery_codes() -> tuple[list[str], str]:
