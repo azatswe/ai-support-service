@@ -43,6 +43,12 @@ class MessageRecord:
     role: str
     content: str
     created_at: datetime
+    staff_author_id: UUID | None
+
+    def is_mine(self, viewer_id: UUID) -> bool:
+        if self.role == "user":
+            return self.customer_id == viewer_id
+        return self.role == "manager" and self.staff_author_id == viewer_id
 
 
 @dataclass(frozen=True)

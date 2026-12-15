@@ -34,7 +34,8 @@ def ticket_messages(
 ):
     """Read a case conversation after application-level ownership checks."""
     with support_errors():
-        return service.messages(user.actor(), ticket_id)
+        messages = service.messages(user.actor(), ticket_id)
+        return [MessageOut.for_viewer(message, user.id) for message in messages]
 
 
 @router.post(
@@ -51,7 +52,8 @@ def add_ticket_message(
 ):
     """Submit a reply through the ticket transition and audit use case."""
     with support_errors():
-        return service.reply(user.actor(), ticket_id, data.message)
+        reply = service.reply(user.actor(), ticket_id, data.message)
+        return MessageOut.for_viewer(reply, user.id)
 
 
 @router.post(
