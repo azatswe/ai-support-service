@@ -21,7 +21,7 @@ from test_postgres_integration import postgres_engine  # noqa: F401
 
 
 @pytest.mark.parametrize("mode", ["setup", "totp", "recovery"])
-def test_mfa_submission_is_consumed_once(postgres_engine, monkeypatch, mode):
+def test_mfa_submission_is_consumed_once(postgres_engine, monkeypatch, mode, mfa_time):
     monkeypatch.setattr(settings, "mfa_encryption_key", Fernet.generate_key().decode())
     secret = generate_secret()
     recovery, hashes = generate_recovery_codes()
@@ -33,7 +33,7 @@ def test_mfa_submission_is_consumed_once(postgres_engine, monkeypatch, mode):
         db.commit()
         user_id = user.id
         challenge = create_mfa_challenge(user, setup_required=mode == "setup")
-    code = recovery[0] if mode == "recovery" else pyotp.TOTP(secret).now()
+    code = recovery[0] if mode == "recovery" else pyotp.TOTP(secret).at(mfa_time)
     ready = Barrier(2)
 
     def before_write(connection, cursor, statement, parameters, context, executemany):
