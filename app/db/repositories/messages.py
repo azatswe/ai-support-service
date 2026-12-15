@@ -47,6 +47,8 @@ class SqlMessages:
         role: str,
         content: str,
         ticket_id: UUID | None = None,
+        *,
+        staff_author_id: UUID | None = None,
     ) -> UUID:
         """Stage a message with a known ID; the application decides when to flush."""
         row = ChatMessage(
@@ -54,6 +56,7 @@ class SqlMessages:
             thread_id=thread_id,
             customer_id=customer_id,
             role=role,
+            staff_author_id=staff_author_id,
             content=content,
             ticket_id=ticket_id,
         )

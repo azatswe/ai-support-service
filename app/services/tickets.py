@@ -45,7 +45,8 @@ class TicketService:
             previous_status, previous_assignee = ticket.status, ticket.assignee_id
             role, action = apply_reply(ticket, actor)
             message_id = self.work.messages.add(
-                ticket.id, ticket.customer_id, role, message, ticket.id
+                ticket.id, ticket.customer_id, role, message, ticket.id,
+                staff_author_id=actor.id if role == "manager" else None,
             )
             fields = set()
             if ticket.status != previous_status:

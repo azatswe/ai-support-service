@@ -5,6 +5,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.domain.records import MessageRecord
 from app.domain.types import TicketStatus
 from app.schemas.base import InputModel
 
@@ -46,3 +47,14 @@ class MessageOut(BaseModel):
     role: str
     content: str
     created_at: datetime
+    is_mine: bool
+
+    @classmethod
+    def for_viewer(cls, message: MessageRecord, viewer_id: uuid.UUID) -> "MessageOut":
+        return cls(
+            id=message.id,
+            role=message.role,
+            content=message.content,
+            created_at=message.created_at,
+            is_mine=message.is_mine(viewer_id),
+        )

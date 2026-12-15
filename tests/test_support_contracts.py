@@ -317,3 +317,36 @@ def test_faq_listing_limits_and_order(client, db_engine, actors, path, expected)
     assert len(items) == expected
     numbers = [int(row["question"].split()[-1]) for row in items]
     assert numbers == (list(range(200)) if path == "/api/faq" else list(range(504, 4, -1)))
+
+
+def test_message_authorship_survives_reassignment(client, db_engine, actors):
+    ticket = seed_ticket(db_engine, actors["customer"])
+    path = f"/api/tickets/{ticket.id}/messages"
+    with Session(db_engine) as db:
+        db.get(User, actors["editor"].id).can_manage_tickets = True
+        for role in ("manager", "assistant", "user"):
+            db.add(ChatMessage(thread_id=ticket.id, ticket_id=ticket.id, customer_id=ticket.customer_id,
+                               role=role, content=f"legacy-{role}"))
+        db.commit()
+
+    for name in ("customer", "manager", "editor"):
+        headers = sign_in(client, actors[name])
+        response = client.post(path, headers=headers, json={"message": name})
+        assert response.status_code == 201
+        assert response.json()["is_mine"] is True
+        assert "staff_author_id" not in response.json()
+
+    with Session(db_engine) as db:
+        assert db.get(Ticket, ticket.id).assignee_id == actors["editor"].id
+
+    for name in ("manager", "editor", "customer"):
+        sign_in(client, actors[name])
+        rows = client.get(path).json()
+        assert len(rows) == 6
+        assert all("staff_author_id" not in row for row in rows)
+        mine = {row["content"] for row in rows if row["is_mine"]}
+        assert mine == ({name, "legacy-user"} if name == "customer" else {name})
+
+    headers = sign_in(client, actors["manager"])
+    forged = {"message": "test", "staff_author_id": str(actors["editor"].id)}
+    assert client.post(path, headers=headers, json=forged).status_code == 422

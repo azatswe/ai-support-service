@@ -33,6 +33,7 @@ def message_record(message: ChatMessage) -> MessageRecord:
         message.role,
         message.content,
         message.created_at,
+        message.staff_author_id,
     )
 
 
